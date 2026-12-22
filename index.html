@@ -414,10 +414,15 @@ function save(){const j=JSON.stringify(S);try{localStorage.setItem(KEY,j);return
   if(!saveWarned){saveWarned=true;setTimeout(()=>{try{toast('Your changes could not be saved on this device. Back up your team from the lineup panel.');}catch(x){}},300);}
   return false;}
 try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
-addEventListener('pagehide',()=>save());
 setTimeout(()=>{try{if(!teams().length){let best=null,bn=0;for(const k in SYS){const n=snapTeam(k).filter(x=>x.num).length;if(n>bn){bn=n;best=k;}}
   if(best&&bn>=3){teams().push({id:'t'+Date.now().toString(36),name:'My team',players:snapTeam(best)});S.curTeam=teams()[0].id;save();if(typeof renderPanel==='function')renderPanel();}}}catch(e){}},0);
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')save();});
+/* another tab or window saved newer data: use it instead of overwriting it later */
+function syncFromStorage(raw){try{raw=raw||localStorage.getItem(KEY);if(!raw||raw===JSON.stringify(S))return;const o=JSON.parse(raw);if(!o||!o.data)return;
+  if(!SYS[o.sys])o.sys='5-1';const fd=fresh().data;for(const k in fd)if(!o.data[k])o.data[k]=fd[k];S=Object.assign(fresh(),o);
+  if(typeof renderPanel==='function'){renderPanel();render();}}catch(e){}}
+addEventListener('storage',e=>{if(e.key===KEY&&e.newValue)syncFromStorage(e.newValue);});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncFromStorage();});
+addEventListener('pageshow',e=>{if(e.persisted)syncFromStorage();});
 
 function info(sys,id){
   const num=(S.data[sys].nums||{})[id]||'';
